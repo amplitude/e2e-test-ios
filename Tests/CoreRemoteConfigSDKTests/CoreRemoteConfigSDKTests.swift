@@ -41,15 +41,6 @@ struct Validation<T: Equatable>: AnyValidation {
 
 final class CoreRemoteConfigSDKTests: XCTestCase {
 
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-    }
-
-    override func tearDownWithError() throws {
-        UserDefaults.standard.removePersistentDomain(forName: "com.amplitude.remoteconfig.cache.$default_instance")
-        UserDefaults.standard.synchronize()
-    }
-
     @available(macOS 10.15, iOS 13.0, watchOS 6.0, tvOS 13.0, *)
     func testDefaultConfig() async throws {
         guard let apiKey = ProcessInfo.processInfo.environment["AMPLITUDE_API_KEY_DEFAULT"] else {
@@ -180,7 +171,16 @@ final class CoreRemoteConfigSDKTests: XCTestCase {
     }
 
     func validateConfig(apiKey: String, expectedValidations: [AnyValidation]) async throws {
-        let context = AmplitudeContext(apiKey: apiKey)
+        let instanceName = "remote-config-e2e-\(UUID().uuidString)"
+        let serverZone = ServerZone.US
+        let legacySuite = "com.amplitude.remoteconfig.cache.\(instanceName)"
+        let scopedSuite = "\(legacySuite).\(serverZone.rawValue).\(apiKey)"
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: legacySuite)
+            UserDefaults.standard.removePersistentDomain(forName: scopedSuite)
+        }
+
+        let context = AmplitudeContext(apiKey: apiKey, instanceName: instanceName, serverZone: serverZone)
 
         let didUpdateConfigExpectation = XCTestExpectation(description: "it did request config")
         didUpdateConfigExpectation.assertForOverFulfill = true
@@ -196,7 +196,7 @@ final class CoreRemoteConfigSDKTests: XCTestCase {
         }
         await fulfillment(of: [didUpdateConfigExpectation], timeout: 10)
 
-        let cachedContext = AmplitudeContext(apiKey: apiKey)
+        let cachedContext = AmplitudeContext(apiKey: apiKey, instanceName: instanceName, serverZone: serverZone)
 
         let didCachedConfigExpectation = XCTestExpectation(description: "it did request config")
         didCachedConfigExpectation.assertForOverFulfill = true

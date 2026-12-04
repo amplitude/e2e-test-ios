@@ -28,27 +28,27 @@ jobs:
       matrix:
         include:
           - platform: iOS
-            xcode: 16.4
+            xcode: "26.0"
             device: "iPhone 16"
-            test-destination-os: latest
+            test-destination-os: "18.5"
 
           - platform: macOS
-            xcode: 16.4
-            test-destination-os: latest
+            xcode: "26.0"
+            test-destination-os: "15"
 
           - platform: tvOS
-            xcode: 16.4
-            test-destination-os: latest
+            xcode: "26.0"
+            test-destination-os: "18.5"
             device: "Apple TV"
 
           - platform: watchOS
-            xcode: 16.4
-            test-destination-os: latest
+            xcode: "26.0"
+            test-destination-os: "11.5"
             device: "Apple Watch Series 10 (42mm)"
 
           - platform: visionOS
-            xcode: 16.4
-            test-destination-os: 2.5
+            xcode: "26.0"
+            test-destination-os: "2.5"
             device: "Apple Vision Pro"
     steps:
       - name: Checkout AmplitudeCore-Swift
@@ -68,7 +68,13 @@ jobs:
       - name: Set Xcode ${{ matrix.xcode }}
         run: |
           sudo xcode-select -switch /Applications/Xcode_${{ matrix.xcode }}.app
-      
+          xcrun simctl list > /dev/null
+
+      # Xcode needs its matching platform runtime even when the tests target an older OS.
+      - name: Install required platform
+        if: matrix.platform != 'macOS' && matrix.platform != 'iOS'
+        run: sudo xcodebuild -downloadPlatform '${{ matrix.platform }}'
+
       - name: ${{ matrix.platform }} Tests
         working-directory: e2e-test-ios
         run: |
